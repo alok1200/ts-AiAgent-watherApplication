@@ -22,11 +22,17 @@ interface Props {
 
 export function ChatMessage({ message }: Props) {
   const isUser = message.role === "user";
-  const time = new Date(message.timestamp).toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
+  // Only format a time for real messages (timestamp > 0). The
+  // greeting message uses timestamp: 0 so the server and client
+  // produce identical HTML during hydration — no time is shown.
+  const time =
+    message.timestamp > 0
+      ? new Date(message.timestamp).toLocaleTimeString("en-US", {
+          hour: "numeric",
+          minute: "2-digit",
+          hour12: true,
+        })
+      : null;
 
   return (
     <motion.div
@@ -85,7 +91,9 @@ export function ChatMessage({ message }: Props) {
           )}
         </div>
 
-        <span className="px-1 text-[10px] text-muted-foreground">{time}</span>
+        {time && (
+          <span className="px-1 text-[10px] text-muted-foreground">{time}</span>
+        )}
       </div>
     </motion.div>
   );

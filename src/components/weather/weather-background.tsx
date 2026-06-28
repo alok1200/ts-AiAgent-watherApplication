@@ -8,6 +8,12 @@
  * The layer sits behind all content (z-index -10) and is purely
  * decorative. It picks the animation set from the weather code
  * category and switches between day/night palettes.
+ *
+ * IMPORTANT: Particle positions are generated with a SEEDED PRNG
+ * (mulberry32) keyed on the weather code — NOT Math.random().
+ * This is critical to avoid React hydration mismatches: the
+ * server-rendered HTML and the client-rendered HTML must produce
+ * identical values, otherwise React throws a hydration error.
  */
 import { useMemo } from "react";
 import { getWeatherCodeInfo } from "@/lib/weather/codes";
@@ -38,35 +44,55 @@ interface FlakeSpec {
   size: number;
 }
 
+/**
+ * mulberry32 — a tiny, fast, deterministic PRNG.
+ * Given the same seed, it always produces the same sequence of
+ * pseudo-random numbers. We use this instead of Math.random() so
+ * the server and client generate identical particle layouts.
+ */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 export function WeatherBackground({ weatherCode, isDay }: Props) {
   const info = getWeatherCodeInfo(weatherCode, isDay);
 
-  // Pre-compute the randomized particle layouts once per weather
-  // code change. Using useMemo keeps this stable across re-renders.
+  // Pre-compute the particle layouts once per weather code change.
+  // The PRNG seed is derived from the weather code so the output is
+  // deterministic across server/client renders (no hydration error).
   const { clouds, drops, flakes } = useMemo(() => {
+    const rand = mulberry32(weatherCode * 1000 + (isDay ? 1 : 0) + 7);
+
     const clouds: CloudSpec[] = Array.from({ length: 4 }).map((_, i) => ({
       top: `${10 + i * 18}%`,
       duration: `${50 + i * 15}s`,
       delay: `${-i * 12}s`,
-      scale: 0.6 + Math.random() * 0.6,
-      opacity: 0.3 + Math.random() * 0.3,
+      scale: 0.6 + rand() * 0.6,
+      opacity: 0.3 + rand() * 0.3,
     }));
 
     const drops: DropSpec[] = Array.from({ length: 60 }).map(() => ({
-      left: `${Math.random() * 100}%`,
-      duration: `${0.5 + Math.random() * 0.6}s`,
-      delay: `${-Math.random() * 2}s`,
+      left: `${rand() * 100}%`,
+      duration: `${0.5 + rand() * 0.6}s`,
+      delay: `${-rand() * 2}s`,
     }));
 
     const flakes: FlakeSpec[] = Array.from({ length: 40 }).map(() => ({
-      left: `${Math.random() * 100}%`,
-      duration: `${4 + Math.random() * 5}s`,
-      delay: `${-Math.random() * 5}s`,
-      size: 4 + Math.random() * 6,
+      left: `${rand() * 100}%`,
+      duration: `${4 + rand() * 5}s`,
+      delay: `${-rand() * 5}s`,
+      size: 4 + rand() * 6,
     }));
 
     return { clouds, drops, flakes };
-  }, [weatherCode]);
+  }, [weatherCode, isDay]);
 
   const showClouds =
     info.category === "clear" ||

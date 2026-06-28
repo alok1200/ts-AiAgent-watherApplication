@@ -26,7 +26,11 @@ const GREETING: ChatMessage = {
   role: "assistant",
   content:
     "Hi! I'm Sky, your AI weather assistant. Ask me if you should carry an umbrella, what to wear, or whether it's a good day for outdoor activities — I'll answer using the live weather data on your screen.",
-  timestamp: Date.now(),
+  // timestamp: 0 — the greeting is a static welcome message. We use
+  // 0 (rather than Date.now()) so the server-rendered HTML and the
+  // client hydration produce identical output. The ChatMessage
+  // component hides the time bubble when timestamp is 0.
+  timestamp: 0,
 };
 
 interface UseChatResult {
